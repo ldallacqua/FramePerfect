@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Dalamud.Game.Command;
 using Dalamud.Game.Gui.Dtr;
 using Dalamud.Interface.ImGuiNotification;
@@ -239,8 +240,9 @@ public sealed class Plugin : IDalamudPlugin
                 }
 
                 var perStep = parts.Length > 1 && double.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var sec) ? sec : 20;
-                this.Test.Start(perStep, new[] { 60f, 100f, 116f, 60f, 100f, 116f });
-                Chat.Print($"[Frame Perfect] G-Sync test: caps 60 / 100 / 116, twice, {Math.Clamp(perStep, 6, 120):0} s each, with the camera turning. " +
+                var caps = TestRunner.CapsFor(this.Pacing.AutoCapFps);
+                this.Test.Start(perStep, caps.Concat(caps).ToArray());
+                Chat.Print($"[Frame Perfect] G-Sync test: caps {string.Join(" / ", caps.Select(c => $"{c:0.##}"))}, twice, {Math.Clamp(perStep, 6, 120):0} s each, with the camera turning. " +
                            "Keep the game window focused and don't touch the mouse. /frameperfect test stop ends it.");
                 return;
             case "reset":

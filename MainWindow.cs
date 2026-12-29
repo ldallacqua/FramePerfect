@@ -161,7 +161,7 @@ internal sealed class MainWindow : Window, IDisposable
             ImGui.TextColored(this.Current == page ? White : ImGuiColors.DalamudWhite2, label);
 
             // a dot on Overview when something needs the player
-            if (page == Page.Overview && attention.Count > 0)
+            if (page == Page.Overview && attention.Exists(a => !a.Tip))
             {
                 var color = attention.Exists(a => a.Level == CheckLevel.Change) ? Bad : Warn;
                 ImGui.GetWindowDrawList().AddCircleFilled(new Vector2(rowMax.X - (12 * S), rowMax.Y - (rowH / 2)), 4 * S, ImGui.GetColorU32(color));
@@ -189,7 +189,8 @@ internal sealed class MainWindow : Window, IDisposable
 
     // ------------------------------------------------------------------ overview
 
-    private sealed record Attn(CheckLevel Level, string Title, string Text, string? Button, Action? Fix);
+    /// <summary>Tip: only good to know. It's listed, but doesn't count as a suggestion.</summary>
+    private sealed record Attn(CheckLevel Level, string Title, string Text, string? Button, Action? Fix, bool Tip = false);
 
     /// <summary>The checks that need the player, each with a one-click fix where the plugin can do it.</summary>
     private List<Attn> Attention(List<SettingCheck> checks)
@@ -227,15 +228,16 @@ internal sealed class MainWindow : Window, IDisposable
                         cfg.Save();
                     }));
                     break;
-                case "G-Sync" when c.Level == CheckLevel.Recommend || c.Current.StartsWith("active in borderless"):
-                    list.Add(new Attn(CheckLevel.Recommend, "Seeing the picture flicker in brightness?",
-                                      "G-Sync is on for the game in borderless. On many screens that makes the brightness flicker, mostly while the " +
-                                      "camera moves. One NVIDIA setting fixes it, and Frame Perfect adjusts its frame cap to match.",
+                case "G-Sync" when c.Current.StartsWith("active in borderless"):
+                    list.Add(new Attn(CheckLevel.Info, "Seeing the picture flicker in brightness?",
+                                      "G-Sync is on for the game in borderless. On some screens that makes the brightness flicker, mostly while the " +
+                                      "camera moves. If you see it, one NVIDIA setting fixes it, and Frame Perfect adjusts its frame cap to match. " +
+                                      "If you don't, there's nothing to change.",
                                       "Show me how", () =>
                                       {
                                           this.openFlickerHelp = true;
                                           this.Current = Page.Help;
-                                      }));
+                                      }, Tip: true));
                     break;
                 case "Smooth Motion" when c.Level == CheckLevel.Info && c.Current.Contains("not running"):
                     list.Add(new Attn(CheckLevel.Info, "Smooth Motion is on, but not running yet", c.Advice, null, null));
@@ -283,12 +285,13 @@ internal sealed class MainWindow : Window, IDisposable
 
         // the headline
         var change = attention.Exists(a => a.Level == CheckLevel.Change);
+        var suggestions = attention.FindAll(a => !a.Tip).Count;
         var (color, icon, head, sub) =
             !cfg.Enabled ? (Muted, FontAwesomeIcon.PowerOff, "Frame Perfect is turned off", "Nothing is changed while it's off. Turn it on with the switch at the bottom left.")
             : !ctl.HooksOk ? (Bad, FontAwesomeIcon.TimesCircle, "This game version isn't supported yet",
                               "A game update moved the code Frame Perfect works with. It stays out of the way until the plugin is updated.")
             : change ? (Bad, FontAwesomeIcon.ExclamationCircle, "One change needed", "Frame Perfect can't do its job until this is fixed (below).")
-            : attention.Count > 0 ? (Warn, FontAwesomeIcon.ExclamationTriangle, $"Working, with {attention.Count} suggestion{(attention.Count > 1 ? "s" : string.Empty)}",
+            : suggestions > 0 ? (Warn, FontAwesomeIcon.ExclamationTriangle, $"Working, with {suggestions} suggestion{(suggestions > 1 ? "s" : string.Empty)}",
                                      "Everything runs. The suggestions below can make it better.")
             : (Good, FontAwesomeIcon.CheckCircle, "Everything is set up", "Nothing to do. Enjoy the game.");
         this.Card(color, () =>
@@ -352,7 +355,7 @@ internal sealed class MainWindow : Window, IDisposable
 
         if (attention.Count > 0)
         {
-            Section("Needs your attention");
+            Section(suggestions > 0 ? "Needs your attention" : "Good to know");
             var i = 0;
             foreach (var a in attention)
             {
@@ -864,19 +867,20 @@ internal sealed class MainWindow : Window, IDisposable
         var p = this.Pacing;
         this.Header(FontAwesomeIcon.LifeRing, "Help & fixes", "Common problems, and what to do about them.");
 
-        var flickerRisk = p.VrrForGame == true && !p.Fullscreen;
+        var flickerPossible = p.VrrForGame == true && !p.Fullscreen;
         if (this.openFlickerHelp)
         {
             ImGui.SetNextItemOpen(true);
             this.openFlickerHelp = false;
         }
 
-        if (ImGui.CollapsingHeader("The picture flickers in brightness" + (flickerRisk ? "  (likely on your setup)" : string.Empty)))
+        if (ImGui.CollapsingHeader("The picture flickers in brightness" + (flickerPossible ? "  (possible on your setup)" : string.Empty)))
         {
             Indented(() =>
             {
                 ImGui.TextWrapped("Short flashes, a little brighter or darker, mostly while the camera moves (worse with DLSS 5, or when the frame rate " +
-                                  "changes). That's G-Sync in borderless, not DLSS. Fix it for FFXIV only (other games keep G-Sync):");
+                                  "changes). On some screens G-Sync does that in borderless; it isn't DLSS. If you don't see it, keep G-Sync. If you do, " +
+                                  "fix it for FFXIV only (other games keep G-Sync):");
                 var profile = p.GsyncProfile is { Status: 0 } gp ? gp.Name : "Final Fantasy XIV: A Realm Reborn";
                 Step(1, "Right-click the desktop > NVIDIA Control Panel.");
                 Step(2, $"Manage 3D settings > Program Settings > select \"{profile}\".");
@@ -884,8 +888,9 @@ internal sealed class MainWindow : Window, IDisposable
                 Step(4, "Done. Frame Perfect sees it and caps at exactly your refresh rate, with every frame in step with the screen.");
                 ImGui.PushStyleColor(ImGuiCol.Text, Muted);
                 ImGui.TextWrapped("Why: in borderless, Windows copies every FFXIV frame through its compositor (the game uses an old swap chain type " +
-                                  "that Windows never upgrades), which shows about one frame in ten a little early or late. With G-Sync each of those is a " +
-                                  "short change of refresh rate, and many screens (VA and mini-LED especially) show that as a change in brightness.");
+                                  "that Windows never upgrades), which showed about one frame in ten a little early or late (measured at 60 fps). With G-Sync " +
+                                  "each of those is a short change of refresh rate. Some screens show that as a change in brightness, like the VA mini-LED TV " +
+                                  "this was measured on. Yours may not.");
                 ImGui.PopStyleColor();
                 ImGui.TextColored(p.VrrForGame == true ? Warn : p.VrrForGame == false ? Good : Muted,
                                   $"Your game now: G-Sync {(p.VrrForGame is { } v ? v ? "on" : "off" : "unknown")}{(p.Fullscreen ? ", exclusive full screen" : ", borderless")}.");
