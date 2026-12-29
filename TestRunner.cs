@@ -14,6 +14,7 @@ namespace FramePerfect;
 /// actually refreshed (DwmGetCompositionTimingInfo, sampled on a worker thread), plus focus, G-Sync and DLSS 5 state.
 /// Restores the cap and the camera's turn when it ends or is stopped.
 /// </summary>
+/// <remarks>The caps follow the monitor the game is on, see <see cref="CapsFor"/>.</remarks>
 internal sealed unsafe class TestRunner
 {
     private const float PanRadPerSecond = 0.5f; // ~29°/s
@@ -42,6 +43,22 @@ internal sealed unsafe class TestRunner
 
     public bool Running => this.step >= 0;
 
+    /// <summary>
+    /// The caps to test on a screen: 60 and 100, then the automatic cap for its refresh rate (120 Hz with G-Sync: 116,
+    /// 165 Hz: 157; without G-Sync: the refresh rate). A fixed cap at or just under the automatic one is left out: it
+    /// would be above what the screen can show, or test the same thing twice. 0 = refresh rate unknown.
+    /// </summary>
+    public static float[] CapsFor(float autoCap)
+    {
+        var caps = new List<float>();
+        foreach (var cap in new[] { 60f, 100f })
+            if (autoCap <= 0 || cap < autoCap - 5)
+                caps.Add(cap);
+        if (autoCap > 0)
+            caps.Add(autoCap);
+        return caps.ToArray();
+    }
+
     public void Start(double secondsPerStep, float[] stepCaps)
     {
         if (this.Running)
@@ -52,7 +69,7 @@ internal sealed unsafe class TestRunner
         this.savedAuto = this.plugin.Config.FrameCapAuto;
         this.plugin.Config.FrameCapAuto = false; // the steps set the cap
         this.clock.Restart();
-        this.plugin.Log.Info($"TEST: start | steps {string.Join(", ", this.caps.Select(c => c > 0 ? $"{c:0}" : "off"))} fps, {this.stepSeconds:0} s each | " +
+        this.plugin.Log.Info($"TEST: start | steps {string.Join(", ", this.caps.Select(c => c > 0 ? $"{c:0.##}" : "off"))} fps, {this.stepSeconds:0} s each | " +
                              $"camera turn {PanRadPerSecond * 180 / Math.PI:0}°/s | cap before: {(this.savedCap > 0 ? $"{this.savedCap:0.#}" : "off")}");
         this.sampling = true;
         this.sampler = new Thread(this.SampleDwm) { IsBackground = true, Name = "DLSSFix DWM sampler", Priority = ThreadPriority.BelowNormal };
@@ -137,7 +154,7 @@ internal sealed unsafe class TestRunner
 
         this.ticks = this.focusedTicks = this.gsyncTicks = 0;
         this.nrSeen = string.Empty;
-        Plugin.Chat.Print($"[Frame Perfect] test step {index + 1}/{this.caps.Length}: cap {(this.caps[index] > 0 ? $"{this.caps[index]:0}" : "off")} for {this.stepSeconds:0} s");
+        Plugin.Chat.Print($"[Frame Perfect] test step {index + 1}/{this.caps.Length}: cap {(this.caps[index] > 0 ? $"{this.caps[index]:0.##}" : "off")} for {this.stepSeconds:0} s");
     }
 
     private void EndStep()
@@ -151,7 +168,7 @@ internal sealed unsafe class TestRunner
         }
 
         var t = Math.Max(1, this.ticks);
-        this.plugin.Log.Info($"TEST step {this.step + 1}/{this.caps.Length} cap={(this.caps[this.step] > 0 ? $"{this.caps[this.step]:0}" : "off")} | " +
+        this.plugin.Log.Info($"TEST step {this.step + 1}/{this.caps.Length} cap={(this.caps[this.step] > 0 ? $"{this.caps[this.step]:0.##}" : "off")} | " +
                              $"focused {100.0 * this.focusedTicks / t:0}% G-Sync active {100.0 * this.gsyncTicks / t:0}% DLSS5 {this.nrSeen} " +
                              $"display {(this.plugin.Pacing.OutputHdr ? "HDR" : "SDR")} | " +
                              $"game frames {f} | DWM refreshes {v} | DWM compositions {c}");
@@ -218,8 +235,8 @@ internal sealed unsafe class TestRunner
         for (var i = 1; i < v.Count; i++)
             if (Math.Abs(v[i] - v[i - 1]) > 0.15 * Math.Max(v[i], v[i - 1]))
                 swings++;
-        var edges = new[] { 7.5, 9.0, 10.5, 12.5, 15.5, 18.0, 25.0, double.MaxValue };
-        var names = new[] { "<7.5", "7.5-9", "9-10.5", "10.5-12.5", "12.5-15.5", "15.5-18", "18-25", ">25" };
+        var edges = new[] { 5.5, 6.7, 7.5, 9.0, 10.5, 12.5, 15.5, 18.0, 25.0, double.MaxValue };
+        var names = new[] { "<5.5", "5.5-6.7", "6.7-7.5", "7.5-9", "9-10.5", "10.5-12.5", "12.5-15.5", "15.5-18", "18-25", ">25" };
         var counts = new int[edges.Length];
         foreach (var x in v)
             counts[Array.FindIndex(edges, e => x < e)]++;

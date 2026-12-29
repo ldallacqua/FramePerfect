@@ -54,11 +54,13 @@ The fix:
 
 ## DLSS 5 and G-Sync
 
-**In borderless, use Fixed Refresh for FFXIV.** NVIDIA Control Panel > Manage 3D settings > Program Settings > Final Fantasy XIV > Monitor Technology: **Fixed Refresh**. With G-Sync on, borderless flickers in brightness. Exclusive fullscreen mostly avoids it, but most players want borderless. The measurements are below:
+**If borderless flickers in brightness with G-Sync on, use Fixed Refresh for FFXIV.** NVIDIA Control Panel > Manage 3D settings > Program Settings > Final Fantasy XIV > Monitor Technology: **Fixed Refresh**. Exclusive fullscreen mostly avoids the flicker too, but most players want borderless. If you don't see any flicker, keep G-Sync.
+
+Every flicker measurement here comes from one screen, a Samsung QN90D (a VA mini-LED TV) at 120 Hz. The uneven timing comes from Windows, so expect it on any screen; whether it shows as flicker depends on the panel. No other screen has been tested yet. The measurements are below:
 
 - FFXIV uses an old swap chain type (blit model, `BLT_DISCARD`). Windows never upgrades it to flip model, even with "Optimizations for windowed games" on (PresentMon: `Composed: Copy with GPU GDI` for every frame).
 - So in borderless, the Windows compositor copies every frame and shows about 1 in 10 of them a little early or late, even when the game's frames are perfectly even.
-- With G-Sync, each of those is a short change of refresh rate, and many screens (VA and mini-LED especially) show that as a change in brightness. Other games use flip model or exclusive fullscreen, so they don't show this.
+- With G-Sync, each of those is a short change of refresh rate, and some screens (this VA mini-LED TV for one) show that as a change in brightness. Other games use flip model or exclusive fullscreen, so they don't show this.
 - The plugin makes it more visible than the game alone: its frame cap keeps the game under the refresh rate, where G-Sync varies. Uncapped, the game runs above 120 fps and G-Sync stays at the maximum refresh.
 
 With Fixed Refresh, use the plugin's **Auto cap** (exactly the refresh rate, e.g. 120). Or turn on Smooth Motion, so the game renders 60 and you see 120 (see [Smooth Motion](#smooth-motion)). If you go back to G-SYNC later, press **Restore** on the game in Program Settings too. Otherwise hidden profile fields keep G-Sync off (see [G-Sync check](#g-sync-check-2026-11-04-control-panel-said-g-sync-the-driver-kept-it-off)). The window's G-Sync line shows this advice while G-Sync is active in borderless.
@@ -332,7 +334,7 @@ FFXIV's own menu didn't list 3840x2160 for full screen, though DXGI and GDI both
     - `PRESENT ... | game presents X / Y / Z ms after vblank`: p10/p50/p90 of where the game's Present returns in the refresh, the share in the last 1.2 ms before a vblank (drop zone), and the refresh lock's state (slot, average wait, late frames).
     - `REFRESH LOCK: on/off` when the lock starts or stops.
     - `GSYNC:` live VRR state of the game's monitor (`active`, `requested`, `possible`, `displayInVrrMode`, `indicator`), whether the game window has focus, and the G-Sync fields of the game's driver profile. Written when something changes.
-    - `TEST step N/M cap=X`, during `/frameperfect test`: focus %, G-Sync active %, DLSS 5 state, then three interval distributions with p05–p99, swings and a histogram:
+    - `TEST step N/M cap=X`, during `/frameperfect test` (caps 60, 100 and the automatic cap for the game's monitor, twice: 116 at 120 Hz with G-Sync, 157 at 165 Hz; without G-Sync the refresh rate itself): focus %, G-Sync active %, DLSS 5 state, then three interval distributions with p05–p99, swings and a histogram:
       - `game frames`: framework ticks
       - `DWM refreshes`: `DwmGetCompositionTimingInfo` vblanks, i.e. what the compositor actually refreshed
       - `DWM compositions`

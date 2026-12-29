@@ -7,7 +7,7 @@
 A Dalamud plugin that makes Final Fantasy XIV look and feel the way your NVIDIA graphics card can run it.
 
 ![Dalamud](https://img.shields.io/badge/Dalamud-API%2015-7c5cff)
-![Version](https://img.shields.io/badge/version-2.0.0-2ea44f)
+![Version](https://img.shields.io/badge/version-2.0.1-2ea44f)
 ![NVIDIA RTX](https://img.shields.io/badge/NVIDIA-RTX-76b900?logo=nvidia&logoColor=white)
 ![Setup](https://img.shields.io/badge/setup-none-blue)
 
@@ -71,7 +71,7 @@ Your own values are saved first. Untick any option to keep your own, or press **
 
 ## Recommended setup
 
-- **Borderless and a G-Sync monitor?** If the picture flickers in brightness (briefly brighter or darker, mostly while the camera moves), set NVIDIA Control Panel > Manage 3D settings > Program Settings > Final Fantasy XIV > **Monitor Technology: Fixed Refresh**. That's G-Sync reacting to how Windows composites borderless games, and it's gone with Fixed Refresh. Frame Perfect notices and switches its cap to match. Other games keep G-Sync.
+- **Borderless and a G-Sync monitor?** If the picture flickers in brightness (briefly brighter or darker, mostly while the camera moves), set NVIDIA Control Panel > Manage 3D settings > Program Settings > Final Fantasy XIV > **Monitor Technology: Fixed Refresh**. That's G-Sync reacting to how Windows composites borderless games. Only some screens show it, and it's gone with Fixed Refresh. No flicker? Keep G-Sync. Frame Perfect notices and switches its cap to match. Other games keep G-Sync.
 - **Want more frames?** Turn on **Smooth Motion** for FFXIV in the NVIDIA app (RTX 40 / 50), then restart the game. Frame Perfect does the rest.
 - **Everything else:** leave it on Automatic.
 

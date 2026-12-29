@@ -141,7 +141,7 @@ internal sealed unsafe partial class FramePacing
             if (ov.Found && ov.Value == 4)
             {
                 yield return new SettingCheck("G-Sync", "off for this game (Fixed Refresh)", CheckLevel.Ok,
-                                              "Fixed Refresh: the setting to use in borderless. It removes the brightness flicker G-Sync causes there. " +
+                                              "Fixed Refresh removes the brightness flicker G-Sync causes on some screens in borderless. " +
                                               $"Use the frame cap Auto (the refresh rate, {this.RefreshHz:0.##} fps), or turn on Smooth Motion and the plugin halves it. " +
                                               $"If you go back to G-SYNC later, also press Restore on {p.Name} in Program Settings, or G-Sync stays off (hidden profile fields).");
                 yield break;
@@ -151,7 +151,7 @@ internal sealed unsafe partial class FramePacing
             {
                 yield return new SettingCheck("G-Sync", $"off for this game ({NvDriver.OverrideName(ov.Value)})", CheckLevel.Info,
                                               $"NVIDIA Control Panel > Manage 3D settings > Program Settings > {p.Name}: Monitor Technology is {NvDriver.OverrideName(ov.Value)}. " +
-                                              "In borderless, Fixed Refresh is the recommended setting.");
+                                              "Frame Perfect treats that like a fixed refresh rate.");
                 yield break;
             }
 
@@ -193,14 +193,15 @@ internal sealed unsafe partial class FramePacing
                                               : "Click into the game: windowed G-Sync only runs while the game window has focus.");
     }
 
-    /// <summary>What to do about G-Sync brightness flicker in borderless (measured 2026-11-04, see README).</summary>
+    /// <summary>What to do about G-Sync brightness flicker in borderless (measured 2026-11-04 on one screen, a VA mini-LED TV,
+    /// see docs/HOW-IT-WORKS.md; other screens may not flicker at all).</summary>
     public static string FlickerAdvice(string profileName) =>
-        "If the picture flickers in brightness (briefly brighter or darker, mostly while the camera moves, worse with DLSS 5 or " +
+        "Nothing to change if the picture looks steady. If it flickers in brightness (briefly brighter or darker, mostly while the camera moves, worse with DLSS 5 or " +
         $"when the frame rate changes), set NVIDIA Control Panel > Manage 3D settings > Program Settings > {profileName} > " +
         "Monitor Technology to Fixed Refresh. That removes it. Why: in borderless Windows copies every FFXIV frame through its " +
-        "compositor (the game's old swap chain type is never upgraded), which shows about 1 frame in 10 a little early or late. " +
-        "With G-Sync each of those is a short change of refresh rate, and many screens (VA and mini-LED especially) show that as a " +
-        "change in brightness. Then use the frame cap Auto, or Smooth Motion.";
+        "compositor (the game's old swap chain type is never upgraded), which showed about 1 frame in 10 a little early or late " +
+        "(measured at 60 fps). With G-Sync each of those is a short change of refresh rate, and some screens (measured on a VA " +
+        "mini-LED TV) show that as a change in brightness. With Fixed Refresh, use the frame cap Auto, or Smooth Motion.";
 
     /// <summary>
     /// The display's current color mode (HDR10 or SDR). This needs a new DXGI factory every time: outputs from an
